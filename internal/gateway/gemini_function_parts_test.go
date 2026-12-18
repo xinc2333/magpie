@@ -140,3 +140,16 @@ func TestGeminiFunctionResponseImageIsATools(t *testing.T) {
 		t.Fatalf("the result: %+v", res)
 	}
 }
+
+// Images carried inside functionResponse.parts (e.g. Antigravity's read_file
+// under wireProtocol: "genai") are counted under PartFiles in prompt breakdown.
+func TestPromptOfGeminiFunctionResponseImage(t *testing.T) {
+	p := promptOf(provider.Gemini, []byte(agyViewFile("user", false)))
+	if p == nil {
+		t.Fatal("no prompt")
+	}
+	it, ok := itemOf(p, PartFiles, "image")
+	if !ok || it.Tokens <= 0 {
+		t.Fatalf("expected PartFiles image item, got %+v", partOf(p, PartFiles))
+	}
+}

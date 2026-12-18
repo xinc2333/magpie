@@ -7,15 +7,18 @@ package agent
 // docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway
 // (ryougi_hachi on X):
 //
-//	{"gateway":{"enabled":true,"url":…,"apiKey":…,"wireProtocol":"openai"},
+//	{"gateway":{"enabled":true,"url":…,"apiKey":…,"wireProtocol":"genai"},
 //	 "models":{"defaultModelId":…,"list":[{"modelId":…}]}}
 //
-// On the openai wire protocol the app asks <url>/v1/models for its model
-// picker (models.list, when there is one, narrows it) and sends a chat to
-// <url>/v1/chat/completions, streamed, with apiKey as a bearer token and a
-// User-Agent of antigravity/hub/<version> (auth_method=gateway). magpie's
-// gateway answers both, so what magpie writes is that block at its own
-// address, with a key that names the app, and the model the app starts on.
+// On the genai wire protocol the app asks <url>/v1/models for its model
+// picker (models.list, when there is one, narrows it) and sends chats to
+// <url>/v1beta/models/<model>:streamGenerateContent?alt=sse with apiKey as a
+// bearer token and a User-Agent of antigravity/hub/<version>
+// (auth_method=gateway). Using genai keeps read_file images in
+// functionResponse.parts (dropped by the app's openai converter, #9487) and
+// avoids the app's openai streaming tool-call merge (#5908). magpie's gateway
+// answers both, so what magpie writes is that block at its own address, with
+// a key that names the app, and the model the app starts on.
 // That list's models are read by id alone, so the app (2.29.0) gives each
 // one its built-in catalog doesn't know a window of 200K tokens, whatever
 // the model's (YujunT46308 on X). Its models.listSource, a catalog it asks
@@ -200,9 +203,17 @@ func (f agyFile) url() string {
 	return gateway.URL()
 }
 
-// gateway is magpie's gateway block for the file
+// gateway is magpie's gateway block for the file.
+// If the wired file already sets wireProtocol (e.g. "openai" set by hand),
+// keep it; newly wired blocks default to "genai".
 func (f agyFile) gateway() map[string]any {
-	return map[string]any{"enabled": true, "url": f.url(), "apiKey": f.apiKey(), "wireProtocol": "openai"}
+	proto := "genai"
+	if f.wired() {
+		if cur, ok := edit.GetJSON(f.path, "gateway.wireProtocol"); ok && cur != "" {
+			proto = cur
+		}
+	}
+	return map[string]any{"enabled": true, "url": f.url(), "apiKey": f.apiKey(), "wireProtocol": proto}
 }
 
 func (f agyFile) catalog() string { return antigravityCatalogAt(f.url()) }

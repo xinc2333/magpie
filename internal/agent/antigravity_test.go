@@ -55,7 +55,7 @@ func antigravityFile(t *testing.T, path string) map[string]json.RawMessage {
 
 // Antigravity's app takes a gateway from ~/.antigravity/settings.json
 // (Google's Antigravity Enterprise Gateway, ryougi_hachi on X): magpie
-// writes its own, on the openai wire protocol with a key naming the app,
+// writes its own, on the genai wire protocol with a key naming the app,
 // and the model it starts on; the user's own gateway, default model and
 // model list come back when it is turned off, and what else the file holds
 // is never touched.
@@ -89,7 +89,7 @@ func TestAntigravityGateway(t *testing.T) {
 	file := antigravityFile(t, path)
 	var gw map[string]any
 	json.Unmarshal(file["gateway"], &gw)
-	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "openai"}
+	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "genai"}
 	if !sameJSON(string(file["gateway"]), want) {
 		t.Errorf("gateway: %s, want %v", file["gateway"], want)
 	}
@@ -368,7 +368,7 @@ func TestAntigravityEffort(t *testing.T) {
 	if err := f.Set("hard"); err == nil {
 		t.Fatal("a word that isn't a level was kept")
 	}
-	if !sameJSON(string(antigravityFile(t, path)["gateway"]), map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "openai"}) {
+	if !sameJSON(string(antigravityFile(t, path)["gateway"]), map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "genai"}) {
 		t.Errorf("the pick touched the app's gateway: %s", readFile(path))
 	}
 	if err := f.Set(""); err != nil || provider.AgentEffort("antigravity") != "" {
@@ -473,7 +473,7 @@ func TestAntigravityConfigJSON(t *testing.T) {
 	if err := f.Set("magpie/anth/claude-sonnet-5"); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "openai"}
+	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "genai"}
 	models := map[string]any{"defaultModelId": "anth/claude-sonnet-5", "listSource": gateway.URL() + "/v1/models?format=antigravity"}
 	for _, p := range []string{cfg, legacy} {
 		file := antigravityFile(t, p)
@@ -524,7 +524,7 @@ func TestAntigravitySyncWiresConfigJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := antigravityFile(t, cfg)
-	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "openai"}
+	want := map[string]any{"enabled": true, "url": gateway.URL(), "apiKey": agentKey("antigravity"), "wireProtocol": "genai"}
 	if !sameJSON(string(file["gateway"]), want) {
 		t.Fatalf("config.json's gateway after sync: %s", readFile(cfg))
 	}
@@ -587,5 +587,34 @@ func TestAntigravityStartModelToldToTheGateway(t *testing.T) {
 	json.Unmarshal(antigravityFile(t, filepath.Join(home, ".antigravity", "settings.json"))["models"], &m)
 	if got, _ := m["defaultModelId"].(string); got != "cpa/gemini-4-neon:medium" {
 		t.Errorf("defaultModelId %q, want cpa/gemini-4-neon:medium", got)
+	}
+}
+
+// A wired Antigravity file whose wireProtocol the user changed by hand keeps
+// that value across Sync and re-connect, while newly wired files default to genai.
+func TestAntigravityWireProtocolKept(t *testing.T) {
+	home := antigravityHome(t)
+	cfg := filepath.Join(home, ".gemini", "config", "config.json")
+	a := antigravity(home)
+	if err := a.Field("model").Set("magpie/anth/claude-sonnet-5"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := edit.GetJSON(cfg, "gateway.wireProtocol"); got != "genai" {
+		t.Fatalf("fresh wireProtocol = %q, want genai", got)
+	}
+	if err := edit.SetJSON(cfg, edit.KV{Path: "gateway.wireProtocol", Value: "openai"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := edit.GetJSON(cfg, "gateway.wireProtocol"); got != "openai" {
+		t.Fatalf("after Sync wireProtocol = %q, want openai", got)
+	}
+	if err := a.Field("model").Set("magpie/anth/claude-sonnet-5"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := edit.GetJSON(cfg, "gateway.wireProtocol"); got != "openai" {
+		t.Fatalf("after reconnect wireProtocol = %q, want openai", got)
 	}
 }

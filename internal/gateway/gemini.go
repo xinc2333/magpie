@@ -703,6 +703,16 @@ func jsonSchema(raw json.RawMessage) json.RawMessage {
 					default:
 						out[k] = val
 					}
+				case "minItems", "maxItems", "minLength", "maxLength", "minProperties", "maxProperties":
+					// Protobuf JSON encodes Gemini Schema's int64 constraints as strings
+					// (e.g. "maxItems": "12"); strict OpenAI-compatible upstreams require integers (#9826).
+					if s, ok := val.(string); ok {
+						if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+							out[k] = n
+							break
+						}
+					}
+					out[k] = val
 				case "nullable", "propertyOrdering", "example":
 				case "default", "const", "enum", "examples":
 					// These hold JSON data, whose keys are never keywords

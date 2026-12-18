@@ -165,7 +165,7 @@ func TestWSLAntigravityPick(t *testing.T) {
 		t.Fatalf("relays %q, want %q", *relays, relay)
 	}
 	cfg := filepath.Join(dhome, ".gemini", "config", "config.json")
-	for k, want := range map[string]string{"gateway.enabled": "true", "gateway.url": gw, "gateway.apiKey": key, "gateway.wireProtocol": "openai",
+	for k, want := range map[string]string{"gateway.enabled": "true", "gateway.url": gw, "gateway.apiKey": key, "gateway.wireProtocol": "genai",
 		"models.listSource": gw + "/v1/models?format=" + gateway.AntigravityFormat} {
 		if v, _ := edit.GetJSON(cfg, k); v != want {
 			t.Fatalf("%s = %q, want %q:\n%s", k, v, want, readFile(cfg))

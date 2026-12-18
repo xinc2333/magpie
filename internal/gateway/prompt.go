@@ -2231,6 +2231,7 @@ func (b *promptBuilder) gemini(body []byte) bool {
 			ID       string          `json:"id"`
 			Name     string          `json:"name"`
 			Response json.RawMessage `json:"response"`
+			Parts    []gPart         `json:"parts"`
 		} `json:"functionResponse"`
 	}
 	var req struct {
@@ -2285,6 +2286,11 @@ func (b *promptBuilder) gemini(body []byte) bool {
 					b.calls[id] = toolCall{name: p.FunctionResponse.Name}
 				}
 				b.result(id, rawTokens(p.FunctionResponse.Response), rawPiece("result", "", p.FunctionResponse.Response))
+				for _, rp := range p.FunctionResponse.Parts {
+					if len(rp.InlineData) > 0 || len(rp.FileData) > 0 {
+						b.add(PartFiles, "image", "image", b.image("", rp.InlineData), imgPiece(rp.InlineData))
+					}
+				}
 			case len(p.InlineData) > 0 || len(p.FileData) > 0:
 				b.add(PartFiles, "image", "image", b.image("", p.InlineData), imgPiece(p.InlineData))
 			case c.Role == "model":
